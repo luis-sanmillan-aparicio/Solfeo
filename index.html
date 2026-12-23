@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adivina la nota</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#161a2b;color:#eef0f8;font-family:system-ui,sans-serif;padding:0 10px 30px;max-width:640px;margin:0 auto;user-select:none;-webkit-user-select:none}
+#top{position:sticky;top:0;background:#161a2b;padding:10px 0 8px;z-index:5}
+#pantalla{background:#fff;color:#1b1e2e;border-radius:14px;height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px}
+#pantalla b{font-size:44px;line-height:1.1}
+#pantalla span{font-size:15px}
+#pantalla.bien{background:#d5f5dc}
+#pantalla.mal{background:#ffdede}
+.fila{display:flex;gap:6px;margin-top:8px}
+button,select{font:inherit;border:0;border-radius:10px;padding:10px 6px;background:#343b5e;color:#fff;flex:1;min-width:0;font-size:14px}
+button.principal{background:#f2b63c;color:#201800;font-weight:700}
+#marcador{text-align:center;font-size:14px;margin-top:8px;color:#b9bfda}
+.ajustes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+label{font-size:12px;color:#b9bfda;display:flex;flex-direction:column;gap:3px}
+h2{font-size:13px;font-weight:600;color:#b9bfda;margin:14px 0 4px}
+.piano{position:relative;display:flex;height:118px;touch-action:manipulation}
+.blanca{flex:1;background:#fdfdfd;color:#333;border:1px solid #555;border-radius:0 0 7px 7px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;font-size:14px;font-weight:600;cursor:pointer}
+.negra{position:absolute;top:0;width:9.4%;height:60%;background:#111;border:1px solid #000;border-radius:0 0 5px 5px;z-index:2;color:#ddd;font-size:9px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;cursor:pointer}
+.tecla.fuera{opacity:.45}
+.tecla.ok{background:#3ecf6a;color:#000;opacity:1}
+.tecla.no{background:#ee5a5a;color:#fff;opacity:1}
+.tecla.pulsada{filter:brightness(.75)}
+#largo button{font-size:18px;font-weight:700;padding:7px 0}
+#largo button.sel{background:#f2b63c;color:#201800}
+#largo-t{font-size:12px;color:#b9bfda;margin-bottom:-4px}
+#pantalla{height:96px}
+#pantalla b{font-size:30px}
+button:disabled{opacity:.35}
+#modo.escribiendo{background:#3ecf6a;color:#06210f}
+#respuesta{background:#fff;color:#1b1e2e;border-radius:12px;min-height:58px;margin-top:14px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#respuesta span{border:2px solid #c5c9dc;border-radius:8px;padding:4px 8px;min-width:46px;text-align:center;font-weight:700;font-size:18px}
+#respuesta small{font-size:11px;font-weight:400;margin-left:2px}
+#respuesta .v{background:#bdf0c9;border-color:#2fa352}
+#respuesta .a{background:#fff0a8;border-color:#c9a400}
+#respuesta .n{background:#ffd3a1;border-color:#d97a00}
+#respuesta .r{background:#ffc4c4;border-color:#d63d3d}
+#informe{font-size:14px;line-height:1.5;margin-top:8px}
+#informe:not(:empty){background:#242a45;border-radius:12px;padding:10px}
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="largo-t">¿Cuántas notas tiene la secuencia?</div>
+  <div class="fila" id="largo"></div>
+  <div style="height:8px"></div>
+  <div id="pantalla" aria-live="polite"></div>
+  <div class="fila">
+    <button class="principal" id="nueva">▶ Nueva secuencia</button>
+    <button id="repetir">🔁 Repetir</button>
+  </div>
+  <div class="fila">
+    <button id="ref">🎵 Do de referencia</button>
+    <button id="rendir">👁 Ver solución</button>
+  </div>
+  <div id="marcador"></div>
+</div>
+
+<div class="ajustes">
+  <label>Notas que suenan
+    <select id="nivel">
+      <option value="2">Do y Sol</option>
+      <option value="3">Do, Re, Mi</option>
+      <option value="5">De Do a Sol</option>
+      <option value="7" selected>Las 7 notas</option>
+      <option value="12">Con sostenidos (12)</option>
+    </select>
+  </label>
+  <label>Escalas
+    <select id="escalas">
+      <option value="1" selected>1 escala</option>
+      <option value="2">2 escalas</option>
+      <option value="3">3 escalas</option>
+      <option value="4">4 escalas</option>
+    </select>
+  </label>
+  <label>Para acertar
+    <select id="exigir">
+      <option value="nota" selected>Nombres (cualquier escala)</option>
+      <option value="exacta">Combinación exacta</option>
+      <option value="intervalos">Intervalos (más grave o agudo)</option>
+    </select>
+  </label>
+  <label>Marcador
+    <button id="cero">Poner a cero</button>
+  </label>
+</div>
+
+<div id="pianos"></div>
+
+<div class="fila" style="margin-top:14px"><button id="modo" style="font-size:17px;font-weight:700;padding:12px">🎧 Probar (no se escribe)</button></div>
+<div id="respuesta" aria-live="polite"></div>
+<div class="fila">
+  <button id="borrar">⌫ Borrar</button>
+  <button id="borrartodo">🗑 Borrar todo</button>
+  <button class="principal" id="presentar">✔ Presentar</button>
+</div>
+<div id="informe"></div>
+
+<section id="marcha">
+<style>
+#marcha{margin-top:26px;border-top:2px solid #343b5e;padding-top:12px}
+#mpiano{height:250px;margin-top:8px}
+#mpiano .blanca{flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
+#mpiano .num{background:#343b5e;color:#fff;border-radius:9px;font-size:11px;min-width:22px;line-height:18px;text-align:center}
+#mpiano .toca{background:#ffd873;color:#201800}
+#mpiano .toca .num.ahora{background:#e0245e}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#menu button.sel{background:#f2b63c;color:#201800;font-weight:700}
+#mpiano .blanca{min-width:0;font-size:12px}
+#mpasos{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+#mpasos span{background:#343b5e;border-radius:7px;padding:4px 7px;font-size:13px}
+#mpasos span.ahora{background:#f2b63c;color:#201800;font-weight:700}
+</style>
+<h2>Canciones: elige una y toca los números en orden</h2>
+<div id="menu"></div>
+<div class="fila"><button id="moir">▶ Escucharla</button><button id="mini">↺ Empezar</button></div>
+<div class="piano" id="mpiano"></div>
+<div id="mpasos"></div>
+</section>
+
+<script>
+const NOMBRES=['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+const BLANCAS=[0,2,4,5,7,9,11];
+const OCTAVAS={1:[4],2:[3,4],3:[3,4,5],4:[3,4,5,6]};
+const $=id=>document.getElementById(id);
+let ctx,salida,largo=3,secreta=null,resuelta=true,intentos=0,tecleadas=[],relojesSec=[],escribiendo=false;
+let marca={ok:0,total:0,racha:0,mejor:0};
+try{Object.assign(marca,JSON.parse(localStorage.getItem('solfeo')||'{}'))}catch(e){}
+
+function audio(){
+  if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    salida=ctx.createDynamicsCompressor();
+    salida.connect(ctx.destination);
+  }
+  if(ctx.state!=='running')ctx.resume();
+}
+function sonar(midi,dur=1.6){
+  audio();
+  const f=440*Math.pow(2,(midi-69)/12),t=ctx.currentTime+.02;
+  [[1,.5],[2,.22],[3,.11],[4,.05],[5,.025]].forEach(([n,v])=>{
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.frequency.value=f*n;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(v*.7,t+.008);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur/(1+(n-1)*.35));
+    o.connect(g).connect(salida);
+    o.start(t);o.stop(t+dur);
+  });
+}
+const clases=()=>{const n=+$('nivel').value;return n===2?[0,7]:n===12?[...Array(12).keys()]:BLANCAS.slice(0,n)};
+const octavas=()=>OCTAVAS[$('escalas').value];
+const midiDe=(oct,pc)=>(oct+1)*12+pc;
+function pantalla(grande,texto,tipo=''){
+  $('pantalla').className=tipo;
+  $('pantalla').innerHTML=(grande?'<b>'+grande+'</b>':'')+'<span>'+texto+'</span>';
+}
+function marcador(){
+  const pc=marca.total?Math.round(100*marca.ok/marca.total):0;
+  $('marcador').textContent=`Aciertos ${marca.ok}/${marca.total} (${pc}%) · Racha ${marca.racha} · Récord ${marca.mejor}`;
+  try{localStorage.setItem('solfeo',JSON.stringify(marca))}catch(e){}
+}
+const escalaDe=m=>octavas().indexOf(Math.floor(m/12)-1)+1;
+const chip=(m,clase='',marcaTxt='')=>`<span class="${clase}">${NOMBRES[m%12]}<small>${escalaDe(m)}</small>${marcaTxt}</span>`;
+function escribir(){
+  let h='';
+  for(let i=0;i<largo;i++)h+=i<tecleadas.length?chip(tecleadas[i]):'<span>_</span>';
+  $('respuesta').innerHTML=h;
+  $('informe').innerHTML='';
+}
+function pararSec(){relojesSec.forEach(clearTimeout);relojesSec=[]}
+function sonarSecuencia(){
+  pararSec();audio();
+  secreta.forEach((m,i)=>relojesSec.push(setTimeout(()=>sonar(m,1.1),i*750)));
+}
+const oculta=()=>Array(largo).fill('?').join(' ');
+
+function nueva(){
+  const bolsa=octavas().flatMap(o=>clases().map(pc=>midiDe(o,pc)));
+  secreta=Array.from({length:largo},()=>bolsa[Math.floor(Math.random()*bolsa.length)]);
+  resuelta=false;intentos=0;tecleadas=[];$('nueva').disabled=true;
+  escribir();
+  pantalla(oculta(),'Escucha, prueba, escribe y dale a Presentar');
+  sonarSecuencia();
+}
+
+// Compara la secuencia oculta (s) con la tuya (r)
+function evaluar(s,r,modo){
+  const n=s.length;
+  const saltos=a=>a.slice(1).map((m,i)=>m-a[i]);
+  const ss=saltos(s),sr=saltos(r);
+  const nombres=s.filter((m,i)=>m%12===r[i]%12).length;
+  const exactas=s.filter((m,i)=>m===r[i]).length;
+  const dibujo=ss.filter((d,i)=>Math.sign(d)===Math.sign(sr[i])).length;
+  const intervalos=ss.filter((d,i)=>d===sr[i]).length;
+  const quedan=s.map(m=>m%12);
+  let presentes=0;
+  r.forEach(m=>{const i=quedan.indexOf(m%12);if(i>=0){quedan.splice(i,1);presentes++}});
+  let usado=modo;
+  if(usado==='intervalos'&&n===1)usado='nota'; // con una nota no hay intervalos
+  const bien=usado==='exacta'?exactas===n:usado==='intervalos'?intervalos===n-1:nombres===n;
+  const parte=usado==='exacta'?exactas/n:usado==='intervalos'?intervalos/(n-1):nombres/n;
+  // nota de parecido sobre 100: notas, subidas y bajadas, e intervalos
+  const parecido=bien?100:Math.round(100*(n===1?parte*.8+(Math.abs(s[0]-r[0])<=2?.2:0)
+    :parte*.6+dibujo/(n-1)*.25+presentes/n*.15));
+  return {n,nombres,exactas,dibujo,intervalos,presentes,bien,parecido,usado,desplazamiento:r[0]-s[0]};
+}
+
+function presentar(){
+  if(secreta===null){$('informe').textContent='Primero pulsa «Nueva secuencia».';return}
+  if(tecleadas.length<largo){$('informe').textContent=`Te faltan ${largo-tecleadas.length} nota(s).`;return}
+  pararSec();
+  const e=evaluar(secreta,tecleadas,$('exigir').value);
+  intentos++;$('nueva').disabled=false;
+  if(intentos===1&&!resuelta)anotar(e.bien); // solo puntúa el primer intento
+  if(e.bien)resuelta=true;
+
+  $('respuesta').innerHTML=tecleadas.map((m,i)=>{
+    const d=secreta[i]-m, flecha=d>0?' ↑':d<0?' ↓':'';
+    if(e.usado==='intervalos'){
+      if(i===0)return chip(m);
+      return secreta[i]-secreta[i-1]===m-tecleadas[i-1]?chip(m,'v',' ✓'):chip(m,'r',' ✗');
+    }
+    if(d===0)return chip(m,'v',' ✓');
+    if(m%12===secreta[i]%12)return chip(m,e.usado==='nota'?'v':'a',e.usado==='nota'?' ✓':flecha);
+    return chip(m,Math.abs(d)<=2?'n':'r',flecha);
+  }).join('');
+
+  const lineas=[`<b>${e.bien?'🎉 ¡Correcto!':'Parecido: '+e.parecido+' de 100'}</b> · intento ${intentos}`];
+  lineas.push(`Notas con su nombre en su sitio: ${e.nombres} de ${e.n}`);
+  lineas.push(`En la escala exacta: ${e.exactas} de ${e.n}`);
+  if(e.n>1){
+    lineas.push(`Subidas y bajadas: ${e.dibujo} de ${e.n-1}`);
+    lineas.push(`Intervalos exactos: ${e.intervalos} de ${e.n-1}`);
+    if(!e.bien&&e.presentes>e.nombres)lineas.push(`Tienes ${e.presentes} notas que sí suenan, pero alguna está cambiada de orden.`);
+    if(e.intervalos===e.n-1&&e.desplazamiento!==0)
+      lineas.push(`👏 La melodía es la misma, ${Math.abs(e.desplazamiento)} semitono(s) más ${e.desplazamiento>0?'aguda':'grave'}.`);
+  }
+  $('informe').innerHTML=lineas.join('<br>');
+  pantalla(e.bien?'✅':e.parecido+'%',e.bien?'¡Acertaste! Prueba otra secuencia':'Mira abajo la corrección, borra y prueba otra vez',e.bien?'bien':'mal');
+}
+function anotar(bien){
+  marca.total++;
+  if(bien){
+    marca.ok++;marca.racha++;
+    marca.mejor=Math.max(marca.mejor,marca.racha);
+  }else marca.racha=0;
+  marcador();
+}
+function pulsar(midi){
+  pararSec();
+  sonar(midi,1);
+  if(escribiendo){tecleadas=[...tecleadas,midi].slice(-largo);escribir()}
+}
+
+function dibujar(){
+  const caja=$('pianos');caja.innerHTML='';
+  const activas=clases();
+  octavas().forEach((oct,i)=>{
+    const h=document.createElement('h2');
+    h.textContent='Escala '+(i+1)+(oct===4?' (central)':'');
+    const p=document.createElement('div');p.className='piano';
+    let blancas=0;
+    for(let pc=0;pc<12;pc++){
+      const k=document.createElement('div'),blanca=BLANCAS.includes(pc);
+      k.className='tecla '+(blanca?'blanca':'negra')+(activas.includes(pc)?'':' fuera');
+      k.textContent=NOMBRES[pc];
+      if(blanca)blancas++;
+      else k.style.left=`calc(${blancas*100/7}% - 4.7%)`;
+      k.addEventListener('pointerdown',()=>{k.classList.add('pulsada');pulsar(midiDe(oct,pc))});
+      ['pointerup','pointerleave','pointercancel'].forEach(e=>k.addEventListener(e,()=>k.classList.remove('pulsada')));
+      p.appendChild(k);
+    }
+    caja.append(h,p);
+  });
+}
+function reiniciar(){
+  pararSec();
+  secreta=null;resuelta=true;tecleadas=[];$('nueva').disabled=false;
+  dibujar();escribir();
+  pantalla('','Pulsa <strong>▶ Nueva secuencia</strong> para empezar');
+}
+$('nueva').onclick=nueva;
+$('repetir').onclick=()=>{secreta===null?nueva():sonarSecuencia()};
+$('ref').onclick=()=>sonar(60);
+$('rendir').onclick=()=>{
+  if(secreta===null)return;
+  if(!intentos&&!resuelta)anotar(false);
+  resuelta=true;$('nueva').disabled=false;
+  $('pantalla').className='';
+  $('pantalla').innerHTML='<b style="font-size:22px">'+secreta.map(m=>NOMBRES[m%12]+'<small>'+escalaDe(m)+'</small>').join(' ')+'</b><span>Era esta (el número es la escala)</span>';
+  sonarSecuencia();
+};
+$('borrar').onclick=()=>{tecleadas.pop();escribir()};
+$('borrartodo').onclick=()=>{tecleadas=[];escribir()};
+$('presentar').onclick=presentar;
+$('modo').onclick=()=>{
+  escribiendo=!escribiendo;
+  $('modo').textContent=escribiendo?'✍️ Escribir (se anota)':'🎧 Probar (no se escribe)';
+  $('modo').classList.toggle('escribiendo',escribiendo);
+};
+for(let i=1;i<=6;i++){
+  const b=document.createElement('button');
+  b.textContent=i;if(i===largo)b.className='sel';
+  b.onclick=()=>{
+    largo=i;
+    [...$('largo').children].forEach(x=>x.classList.toggle('sel',x===b));
+    reiniciar();
+  };
+  $('largo').appendChild(b);
+}
+['nivel','escalas'].forEach(id=>$(id).onchange=reiniciar);
+$('cero').onclick=e=>{e.preventDefault();marca={ok:0,total:0,racha:0,mejor:0};marcador()};
+reiniciar();marcador();
+
+// Melodías clásicas de dominio público. t = duración de cada nota
+const CANCIONES=[
+ {titulo:'Marcha nupcial',notas:[60,65,65,65,60,67,64,65,60,65,70,70,69,67,65,64,65,67],
+  t:[1,1,1,2,1,1,1,2,1,1,1,1,1,1,1,1,1,2]},
+ {titulo:'Himno de la alegría',notas:[64,64,65,67,67,65,64,62,60,60,62,64,64,62,62],
+  t:[1,1,1,1,1,1,1,1,1,1,1,1,1.5,.5,2]},
+ {titulo:'Quinta de Beethoven',notas:[67,67,67,63,65,65,65,62],t:[.6,.6,.6,2.6,.6,.6,.6,2.6]},
+ {titulo:'Para Elisa',notas:[76,75,76,75,76,71,74,72,69,60,64,69,71,64,68,71,72],
+  t:[.6,.6,.6,.6,.6,.6,.6,.6,1.6,.6,.6,.6,1.6,.6,.6,.6,1.6]},
+ {titulo:'Rey de la montaña',notas:[57,59,60,62,64,60,64,63,59,63,62,58,62,57,59,60,62,64,60,64,69,67,64,60,64,67],
+  t:[.6,.6,.6,.6,.6,.6,1.2,.6,.6,1.2,.6,.6,1.2,.6,.6,.6,.6,.6,.6,.6,.6,.6,.6,.6,.6,1.6]},
+ {titulo:'Toccata de Bach',notas:[69,67,69,67,65,64,62,61,62],t:[.4,.4,2.4,.5,.5,.5,.5,1.4,2.4]}
+];
+const BEMOL={'Marcha nupcial':{70:'Si♭'},'Quinta de Beethoven':{63:'Mi♭'},'Rey de la montaña':{63:'Mi♭',58:'Si♭'}};
+let actual=CANCIONES[0],paso=0,relojes=[],teclasM={};
+const nom=m=>(BEMOL[actual.titulo]||{})[m]||NOMBRES[m%12];
+
+function parar(){relojes.forEach(clearTimeout);relojes=[]}
+
+function dibujarCancion(){
+  const caja=$('mpiano');caja.innerHTML='';$('mpasos').innerHTML='';teclasM={};
+  const desde=Math.floor(Math.min(...actual.notas)/12)*12;
+  const hasta=Math.floor(Math.max(...actual.notas)/12)*12+11;
+  const total=(hasta-desde+1)/12*7;
+  let blancas=0;
+  for(let m=desde;m<=hasta;m++){
+    const k=document.createElement('div'),blanca=BLANCAS.includes(m%12);
+    k.className='tecla '+(blanca?'blanca':'negra');
+    actual.notas.forEach((n,i)=>{if(n===m){const c=document.createElement('i');c.className='num';c.style.fontStyle='normal';c.textContent=i+1;k.appendChild(c)}});
+    k.append(nom(m));
+    if(blanca)blancas++;
+    else{
+      Object.assign(k.style,{flexDirection:'column',alignItems:'center',justifyContent:'flex-end',gap:'2px',width:(66/total)+'%',left:(blancas*100/total-33/total)+'%'});
+    }
+    k.addEventListener('pointerdown',()=>{
+      parar();sonar(m,1);
+      if(m===actual.notas[paso%actual.notas.length]){paso=paso%actual.notas.length+1;pintar()}
+    });
+    teclasM[m]=k;caja.appendChild(k);
+  }
+  actual.notas.forEach((m,i)=>{const e=document.createElement('span');e.textContent=(i+1)+' '+nom(m);$('mpasos').appendChild(e)});
+  paso=0;pintar();
+}
+function pintar(){
+  Object.values(teclasM).forEach(k=>k.classList.remove('toca'));
+  document.querySelectorAll('#marcha #mpiano .ahora, #mpasos .ahora').forEach(e=>e.classList.remove('ahora'));
+  if(paso>=actual.notas.length)return;
+  const k=teclasM[actual.notas[paso]];
+  k.classList.add('toca');
+  [...k.querySelectorAll('.num')].find(c=>+c.textContent===paso+1).classList.add('ahora');
+  $('mpasos').children[paso].classList.add('ahora');
+}
+CANCIONES.forEach((c,i)=>{
+  const bt=document.createElement('button');bt.textContent=c.titulo;if(!i)bt.className='sel';
+  bt.onclick=()=>{
+    parar();actual=c;
+    [...$('menu').children].forEach(x=>x.classList.toggle('sel',x===bt));
+    dibujarCancion();
+  };
+  $('menu').appendChild(bt);
+});
+$('mini').onclick=()=>{parar();paso=0;pintar()};
+$('moir').onclick=()=>{
+  parar();audio();let t=0;
+  actual.notas.forEach((m,i)=>{
+    const d=actual.t[i]*520;
+    relojes.push(setTimeout(()=>{paso=i;pintar();sonar(m,d/1000+.3)},t));
+    t+=d;
+  });
+  relojes.push(setTimeout(()=>{paso=0;pintar()},t));
+};
+dibujarCancion();
+</script>
+</body>
+</html>
