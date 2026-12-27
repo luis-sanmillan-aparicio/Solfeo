@@ -35,6 +35,7 @@ h2{font-size:13px;font-weight:600;color:#b9bfda;margin:14px 0 4px}
 #pantalla{height:96px}
 #pantalla b{font-size:30px}
 button:disabled{opacity:.35}
+button.grande{font-size:18px;min-height:56px}
 #modo.escribiendo{background:#3ecf6a;color:#06210f}
 #respuesta{background:#fff;color:#1b1e2e;border-radius:12px;min-height:58px;margin-top:14px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #respuesta span{border:2px solid #c5c9dc;border-radius:8px;padding:4px 8px;min-width:46px;text-align:center;font-weight:700;font-size:18px}
@@ -51,12 +52,10 @@ button:disabled{opacity:.35}
 <div id="top">
   <div id="largo-t">¿Cuántas notas tiene la secuencia?</div>
   <div class="fila" id="largo"></div>
+  <div class="fila"><button id="cambiar">🔀 Cambiar secuencia</button></div>
   <div style="height:8px"></div>
   <div id="pantalla" aria-live="polite"></div>
-  <div class="fila">
-    <button class="principal" id="nueva">▶ Nueva secuencia</button>
-    <button id="repetir">🔁 Repetir</button>
-  </div>
+  <div class="fila"><button class="principal grande" id="escuchar">▶ Escuchar secuencia</button></div>
   <div class="fila">
     <button id="ref">🎵 Do de referencia</button>
     <button id="rendir">👁 Ver solución</button>
@@ -101,8 +100,8 @@ button:disabled{opacity:.35}
 <div class="fila">
   <button id="borrar">⌫ Borrar</button>
   <button id="borrartodo">🗑 Borrar todo</button>
-  <button class="principal" id="presentar">✔ Presentar</button>
 </div>
+<div class="fila"><button class="principal grande" id="presentar">✔ Presentar</button></div>
 <div id="informe"></div>
 
 <section id="marcha">
@@ -187,7 +186,7 @@ const oculta=()=>Array(largo).fill('?').join(' ');
 function nueva(){
   const bolsa=octavas().flatMap(o=>clases().map(pc=>midiDe(o,pc)));
   secreta=Array.from({length:largo},()=>bolsa[Math.floor(Math.random()*bolsa.length)]);
-  resuelta=false;intentos=0;tecleadas=[];$('nueva').disabled=true;
+  resuelta=false;intentos=0;tecleadas=[];$('cambiar').disabled=true;
   escribir();
   pantalla(oculta(),'Escucha, prueba, escribe y dale a Presentar');
   sonarSecuencia();
@@ -216,11 +215,11 @@ function evaluar(s,r,modo){
 }
 
 function presentar(){
-  if(secreta===null){$('informe').textContent='Primero pulsa «Nueva secuencia».';return}
+  if(secreta===null){$('informe').textContent='Primero pulsa «Escuchar secuencia».';return}
   if(tecleadas.length<largo){$('informe').textContent=`Te faltan ${largo-tecleadas.length} nota(s).`;return}
   pararSec();
   const e=evaluar(secreta,tecleadas,$('exigir').value);
-  intentos++;$('nueva').disabled=false;
+  intentos++;$('cambiar').disabled=false;
   if(intentos===1&&!resuelta)anotar(e.bien); // solo puntúa el primer intento
   if(e.bien)resuelta=true;
 
@@ -246,7 +245,7 @@ function presentar(){
       lineas.push(`👏 La melodía es la misma, ${Math.abs(e.desplazamiento)} semitono(s) más ${e.desplazamiento>0?'aguda':'grave'}.`);
   }
   $('informe').innerHTML=lineas.join('<br>');
-  pantalla(e.bien?'✅':e.parecido+'%',e.bien?'¡Acertaste! Prueba otra secuencia':'Mira abajo la corrección, borra y prueba otra vez',e.bien?'bien':'mal');
+  pantalla(e.bien?'✅':e.parecido+'%',e.bien?'¡Acertaste! Pulsa Cambiar secuencia':'Mira abajo la corrección, borra y prueba otra vez',e.bien?'bien':'mal');
 }
 function anotar(bien){
   marca.total++;
@@ -285,17 +284,17 @@ function dibujar(){
 }
 function reiniciar(){
   pararSec();
-  secreta=null;resuelta=true;tecleadas=[];$('nueva').disabled=false;
+  secreta=null;resuelta=true;tecleadas=[];$('cambiar').disabled=true;
   dibujar();escribir();
-  pantalla('','Pulsa <strong>▶ Nueva secuencia</strong> para empezar');
+  pantalla('','Pulsa <strong>▶ Escuchar secuencia</strong> para empezar');
 }
-$('nueva').onclick=nueva;
-$('repetir').onclick=()=>{secreta===null?nueva():sonarSecuencia()};
+$('cambiar').onclick=nueva;
+$('escuchar').onclick=()=>{secreta===null?nueva():sonarSecuencia()};
 $('ref').onclick=()=>sonar(60);
 $('rendir').onclick=()=>{
   if(secreta===null)return;
   if(!intentos&&!resuelta)anotar(false);
-  resuelta=true;$('nueva').disabled=false;
+  resuelta=true;$('cambiar').disabled=false;
   $('pantalla').className='';
   $('pantalla').innerHTML='<b style="font-size:22px">'+secreta.map(m=>NOMBRES[m%12]+'<small>'+escalaDe(m)+'</small>').join(' ')+'</b><span>Era esta (el número es la escala)</span>';
   sonarSecuencia();
